@@ -2,6 +2,7 @@
 # Receives a photo, lets the user choose HD / Background Blur / Both, and sends back the edited photo.
 # Token is read from the BOT_TOKEN environment variable (never hardcode it).
 
+import asyncio
 import io
 import logging
 import os
@@ -52,6 +53,16 @@ def blur_background(img: Image.Image, blur_radius: int = 25) -> Image.Image:
     bg = img.convert("RGB").filter(ImageFilter.GaussianBlur(blur_radius)).convert("RGBA")
     out = Image.composite(fg, bg, mask)
     return out.convert("RGB")
+
+
+async def delete_after_delay(bot, chat_id: int, message_id: int, delay: int = 600) -> None:
+    """Delete a bot message after `delay` seconds (10 minutes by default)."""
+    try:
+        await asyncio.sleep(delay)
+        await bot.delete_message(chat_id=chat_id, message_id=message_id)
+        logger.info("Deleted message %s in chat %s after %s seconds", message_id, chat_id, delay)
+    except Exception as e:
+        logger.warning("Could not delete message %s: %s", message_id, e)
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -108,8 +119,12 @@ async def handle_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         out.seek(0)
         out.name = "edited.jpg"
         # Send as a document so Telegram does not recompress the HD result.
-        await query.message.reply_document(
-            document=out, caption="✅ এডিট করা ছবি!"
+        sent = await query.message.reply_document(
+            document=out, caption="✅ এডিট করা ছবি!\n\n⏰ এই ছবিটা ১০ মিনিট পর ডিলিট হয়ে যাবে।"
+        )
+        # Auto-delete the edited photo after 10 minutes.
+        asyncio.create_task(
+            delete_after_delay(context.bot, sent.chat_id, sent.message_id)
         )
     except Exception as e:
         logger.exception("Edit failed: %s", e)
