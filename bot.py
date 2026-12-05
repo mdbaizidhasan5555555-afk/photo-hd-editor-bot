@@ -28,10 +28,14 @@ USER_PHOTOS: dict[int, bytes] = {}
 
 
 def hd_enhance(img: Image.Image) -> Image.Image:
-    """Make a photo HD: upscale 2x, sharpen, and lift contrast/colour slightly."""
-    w, h = img.size
+    """Make a photo 4K: upscale so the long side reaches 3840px (4K UHD), then sharpen and lift contrast/colour."""
     img = img.convert("RGB")
-    img = img.resize((w * 2, h * 2), Image.LANCZOS)
+    w, h = img.size
+    # Upscale to 4K (long side 3840px) if smaller; never go beyond 4K.
+    long_side = max(w, h)
+    if long_side < 3840:
+        scale = 3840 / long_side
+        img = img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
     img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=120, threshold=2))
     img = ImageEnhance.Contrast(img).enhance(1.08)
     img = ImageEnhance.Color(img).enhance(1.08)
@@ -81,9 +85,9 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     USER_PHOTOS[user_id] = bio.getvalue()
 
     keyboard = [
-        [InlineKeyboardButton("✨ HD করো", callback_data="hd")],
+        [InlineKeyboardButton("✨ 4K HD করো", callback_data="hd")],
         [InlineKeyboardButton("🌀 Background Blur", callback_data="blur")],
-        [InlineKeyboardButton("✨ HD + Blur (দুটোই)", callback_data="both")],
+        [InlineKeyboardButton("✨ 4K HD + Blur (দুটোই)", callback_data="both")],
     ]
     await update.message.reply_text(
         "ছবি পেয়েছি! কী করতে চাও?",
@@ -120,7 +124,7 @@ async def handle_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         out.name = "edited.jpg"
         # Send as a document so Telegram does not recompress the HD result.
         sent = await query.message.reply_document(
-            document=out, caption="✅ এডিট করা ছবি!\n\n⏰ এই ছবিটা ১০ মিনিট পর ডিলিট হয়ে যাবে।"
+            document=out, caption="✅ 4K এডিট করা ছবি!\n\n⏰ এই ছবিটা ১০ মিনিট পর ডিলিট হয়ে যাবে."
         )
         # Auto-delete the edited photo after 10 minutes.
         asyncio.create_task(
