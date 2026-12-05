@@ -59,8 +59,8 @@ def blur_background(img: Image.Image, blur_radius: int = 25) -> Image.Image:
     return out.convert("RGB")
 
 
-async def delete_after_delay(bot, chat_id: int, message_id: int, delay: int = 600) -> None:
-    """Delete a bot message after `delay` seconds (10 minutes by default)."""
+async def delete_after_delay(bot, chat_id: int, message_id: int, delay: int = 300) -> None:
+    """Delete a bot message after `delay` seconds (5 minutes by default)."""
     try:
         await asyncio.sleep(delay)
         await bot.delete_message(chat_id=chat_id, message_id=message_id)
@@ -124,7 +124,7 @@ async def handle_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         out.name = "edited.jpg"
         # Send as a document so Telegram does not recompress the HD result.
         sent = await query.message.reply_document(
-            document=out, caption="✅ 4K এডিট করা ছবি!\n\n⏰ এই ছবিটা ১০ মিনিট পর ডিলিট হয়ে যাবে."
+            document=out, caption="✅ 4K এডিট করা ছবি!\n\n⏰ এই ছবিটা ৫ মিনিট পর ডিলিট হয়ে যাবে."
         )
         # Auto-delete the edited photo after 10 minutes.
         asyncio.create_task(
