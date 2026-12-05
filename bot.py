@@ -43,6 +43,21 @@ def hd_enhance(img: Image.Image) -> Image.Image:
     return img
 
 
+def deblur_image(img: Image.Image) -> Image.Image:
+    """Make a blurry photo clearer: upscale to 4K, strong sharpening and contrast lift."""
+    img = img.convert("RGB")
+    w, h = img.size
+    long_side = max(w, h)
+    if long_side < 3840:
+        scale = 3840 / long_side
+        img = img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
+    img = img.filter(ImageFilter.UnsharpMask(radius=2, percent=200, threshold=2))
+    img = ImageEnhance.Sharpness(img).enhance(2.0)
+    img = ImageEnhance.Contrast(img).enhance(1.12)
+    img = ImageEnhance.Color(img).enhance(1.05)
+    return img
+
+
 def blur_background(img: Image.Image, blur_radius: int = 25) -> Image.Image:
     """Blur only the background, keep the person/subject sharp (uses rembg)."""
     from rembg import remove  # downloads the u2net model (~170MB) on first run
@@ -72,7 +87,7 @@ async def delete_after_delay(bot, chat_id: int, message_id: int, delay: int = 30
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(
         "👋 Photo HD Editor Bot-এ স্বাগতম!\n\n"
-        "একটা ছবি পাঠাও — আমি সেটা HD করবো, ব্যাকগ্রাউন্ড blur করবো, বা দুটোই করবো।"
+        "একটা ছবি পাঠাও — আমি সেটা 4K HD করবো, ঝাপসা ছবি পরিষ্কার করবো, ব্যাকগ্রাউন্ড blur করবো, বা দুটোই করবো।"
     )
 
 
@@ -86,6 +101,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
     keyboard = [
         [InlineKeyboardButton("✨ 4K HD করো", callback_data="hd")],
+        [InlineKeyboardButton("🔍 ঝাপসা ছবি পরিষ্কার করো", callback_data="deblur")],
         [InlineKeyboardButton("🌀 Background Blur", callback_data="blur")],
         [InlineKeyboardButton("✨ 4K HD + Blur (দুটোই)", callback_data="both")],
     ]
@@ -108,6 +124,8 @@ async def handle_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     await query.edit_message_text("এডিট হচ্ছে... একটু অপেক্ষা করো ⏳")
     try:
         img = Image.open(io.BytesIO(data))
+        if choice == "deblur":
+            img = deblur_image(img)
         if choice in ("hd", "both"):
             img = hd_enhance(img)
         if choice in ("blur", "both"):
